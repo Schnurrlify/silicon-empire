@@ -17,7 +17,23 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Android (ab 2.0): Branch upload/android-v<Version> mit SiliconDynasty-Android-<Version>.apk.
+      # Eigenes Release android-v<Version>, nicht als «neustes» markiert, damit der feste Windows-Link
+      # releases/latest/download/SiliconDynasty-Setup.exe weiter auf das Windows-Setup zeigt.
+      - name: Android-Release erstellen
+        if: startsWith(github.ref_name, 'upload/android-v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="${GITHUB_REF_NAME#upload/android-v}"
+          F="SiliconDynasty-Android-$V.apk"
+          test -f "$F" || { echo "Datei $F fehlt im Branch."; exit 1; }
+          if gh release view "android-v$V" >/dev/null 2>&1; then echo "Release android-v$V existiert schon."; exit 0; fi
+          printf 'Silicon Dynasty für Android %s (Beta), Handys im Querformat ab Android 5.1.\n\n**Installieren:** `%s` auf dem Handy herunterladen und öffnen. Beim ersten Mal «Unbekannte Apps installieren» für den Browser oder Dateimanager erlauben. Spielstände bleiben bei Updates erhalten.\n\nWas neu ist: https://silicondynasty.ch/info.html#neu\n' "$V" "$F" > notes.md
+          gh release create "android-v$V" "$F" --target main --title "Silicon Dynasty Android $V (Beta)" --notes-file notes.md --latest=false
+
       - name: Release erstellen
+        if: ${{ !startsWith(github.ref_name, 'upload/android-v') }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
